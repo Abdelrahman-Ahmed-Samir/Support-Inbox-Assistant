@@ -1,0 +1,4 @@
+language: python
+run_command: "make run"
+eval_command: "python eval/harness.py"
+test_command: "pytest -q"
