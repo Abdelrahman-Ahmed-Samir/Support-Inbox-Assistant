@@ -23,15 +23,34 @@ tests/          pytest unit + API tests (LLM calls mocked, no Ollama needed)
   ```
   ollama pull llama3.2:3b
   ```
-  Ollama must be running (`ollama serve`, or it starts automatically after install)
-  and reachable at `http://localhost:11434` before you run the backend or the eval.
+  Ollama must be running and reachable at `http://localhost:11434` before you run
+  the backend or the eval. On Windows and macOS it normally starts automatically as
+  a background app after install; on Linux you may need to start it yourself with
+  `ollama serve`. Either way, confirm it's ready with `ollama list` — it should show
+  `llama3.2:3b` in the output.
 
 ## Install
 
-```
+**Linux / macOS** (or Windows with Git Bash / WSL, where `make` is available):
+```bash
 make install
 ```
 This runs `pip install -r requirements.txt` and `cd frontend && npm install`.
+
+**Windows (PowerShell / Command Prompt)** — `make` isn't available by default on
+Windows, so run the two steps it wraps directly:
+```powershell
+python -m pip install -r requirements.txt
+cd frontend
+npm install
+cd ..
+```
+(`python -m pip` instead of a bare `pip` avoids a common Windows issue where `pip`
+and `python` silently point at two different installations.)
+
+> If you'd rather have `make` itself work on Windows: install it via
+> [Chocolatey](https://chocolatey.org/) (`choco install make`), or use Git Bash,
+> which already includes it. Not required — the commands above do the same thing.
 
 ## Environment variables
 
@@ -46,12 +65,23 @@ required to boot — set them only if your setup differs:
 
 ## Running the backend
 
-```
+**Linux / macOS:**
+```bash
 make run
 ```
-Starts the API on `http://localhost:8000`. On startup it loads all 30 tickets from
-`data/tickets.json` and triages each one (so the queue is populated immediately).
-Check `GET /health` to confirm it's up.
+
+**Windows:**
+```powershell
+uvicorn backend.main:app --host 0.0.0.0 --port 8000
+```
+
+Either way, this starts the API on `http://localhost:8000` and **keeps running** in
+that terminal — leave it open and use a separate terminal for the next steps. On
+startup it loads all 30 tickets from `data/tickets.json` and triages each one (so
+the queue is populated immediately). Check `GET /health` to confirm it's up:
+```
+curl http://localhost:8000/health
+```
 
 Key endpoints:
 - `GET /api/tickets` — all tickets merged with their triage result and review status
@@ -62,10 +92,20 @@ Key endpoints:
 
 ## Running the frontend
 
-```
+**Linux / macOS:**
+```bash
 cd frontend && npm run dev
 ```
-Opens on `http://localhost:5173` (Vite's default) and talks to the backend at
+
+**Windows (PowerShell):** older PowerShell versions don't support `&&` to chain
+commands, so run them on separate lines:
+```powershell
+cd frontend
+npm run dev
+```
+
+This also keeps running in its own terminal — use a third terminal for the eval/test
+commands below. Opens on `http://localhost:5173` (Vite's default) and talks to the backend at
 `http://localhost:8000` (hardcoded `API_BASE` in `src/App.tsx` — fine for a local
 demo, would need to become an env var for anything beyond that).
 
@@ -76,11 +116,18 @@ textarea, and Approve / Reject / Reopen buttons.
 
 ## Running the eval
 
-```
+**Linux / macOS:**
+```bash
 make eval
 ```
-(equivalent to `python eval/harness.py`, which is what `meta.yaml`'s `eval_command`
-calls). This is the **one command** that runs the full pipeline: loads all 30
+
+**Windows:**
+```powershell
+python eval/harness.py
+```
+
+Both are the same command (`make eval` just wraps the line above, which is also
+exactly what `meta.yaml`'s `eval_command` calls). This is the **one command** that runs the full pipeline: loads all 30
 tickets, triages each one (real model calls, not cached from the backend run),
 scores the labeled subset in `data/labels.json` against the predictions, and writes:
 
@@ -95,10 +142,17 @@ a stale committed copy would be misleading.
 
 ## Running tests
 
-```
+**Linux / macOS:**
+```bash
 make test
 ```
-(`pytest -q`). These are unit/API tests with the LLM call mocked (`monkeypatch` on
+
+**Windows:**
+```powershell
+pytest -q
+```
+
+These are unit/API tests with the LLM call mocked (`monkeypatch` on
 `backend.triage.call_llm`), so they run in well under a second and don't need Ollama
 running. They cover: Pydantic validation (ticket aliasing, category/priority/
 confidence bounds), the parse/fallback logic in `triage.py` (valid JSON, JSON
